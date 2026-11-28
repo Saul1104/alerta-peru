@@ -970,12 +970,10 @@ button, a, input, textarea, select {
   padding-bottom: calc(108px + env(safe-area-inset-bottom));
 }
 
-/* En un celular la barra del prototipo se oculta: la app se ve como app nativa.
-   Para mostrarla igualmente, abrir la URL con ?proto=1 */
-@media (max-width: 639px) {
-  .proto-bar:not(.proto-forced) {
-    display: none;
-  }
+/* La barra del prototipo (selector de pantallas, botones de prueba) queda oculta para que
+   la app se vea como una app real. Para mostrarla, abrir la URL con ?proto=1 */
+.proto-bar:not(.proto-forced) {
+  display: none;
 }
 
 /* ===== Pantallas duales (dispositivos plegables / doble pantalla) =====
