@@ -13,6 +13,7 @@ import { SystemStatesPage } from '../pages/states/EstadosSistema';
 interface Props {
   screen: ScreenId;
   acc: AccessibilityState;
+  dual: boolean;
   profile: ProfileState;
   setProfile: React.Dispatch<React.SetStateAction<ProfileState>>;
   setAcc: React.Dispatch<React.SetStateAction<AccessibilityState>>;
@@ -23,6 +24,7 @@ interface Props {
 export const MainTabsViews: React.FC<Props> = ({
   screen,
   acc,
+  dual,
   profile,
   setProfile,
   setAcc,
@@ -33,13 +35,13 @@ export const MainTabsViews: React.FC<Props> = ({
     case 'inicio':
       return <HomePage setAcc={setAcc} onNavigate={onNavigate} onOpenModal={onOpenModal} />;
     case 'mapa':
-      return <MapPage onNavigate={onNavigate} />;
+      return <MapPage dual={dual} onNavigate={onNavigate} />;
     case 'perfil':
       return <ProfilePage profile={profile} setAcc={setAcc} onNavigate={onNavigate} onOpenModal={onOpenModal} />;
     case 'datos-personales':
       return <PersonalDataPage profile={profile} setProfile={setProfile} onNavigate={onNavigate} />;
     case 'historial':
-      return <ReportHistoryPage onNavigate={onNavigate} />;
+      return <ReportHistoryPage dual={dual} onNavigate={onNavigate} />;
     case 'privacidad-seguridad':
       return <PrivacySecurityPage profile={profile} setProfile={setProfile} onNavigate={onNavigate} />;
     case 'accesibilidad':

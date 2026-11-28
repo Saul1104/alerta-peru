@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { ScreenId } from '../../types';
+import { emptyDraft, ScreenId } from '../../types';
+import { ReportStatusPage } from '../report/EstadoReporte';
 import { api, ApiError, appSession, displayDate, ReportSummary } from '../../api';
 
 interface Props {
+  dual?: boolean;
   onNavigate: (s: ScreenId) => void;
 }
 
-export const ReportHistoryPage: React.FC<Props> = ({ onNavigate }) => {
+export const ReportHistoryPage: React.FC<Props> = ({ dual = false, onNavigate }) => {
   const [items, setItems] = useState<ReportSummary[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -27,7 +30,7 @@ export const ReportHistoryPage: React.FC<Props> = ({ onNavigate }) => {
   }, []);
 
   return (
-  <div className="page-container">
+  <div className="page-container dual-page">
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <button
         onClick={() => onNavigate('perfil')}
@@ -42,6 +45,8 @@ export const ReportHistoryPage: React.FC<Props> = ({ onNavigate }) => {
       Consulta el estado de cada reporte que has creado.
     </p>
 
+    <div className="dual-pane">
+    <div className="dual-side">
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
       <span className="t-17" style={{ fontWeight: 700 }}>Tus reportes ({total})</span>
     </div>
@@ -65,7 +70,16 @@ export const ReportHistoryPage: React.FC<Props> = ({ onNavigate }) => {
       {(items ?? []).map((r) => {
         const done = r.status === 'ATENDIDO';
         return (
-          <div key={r.code} className="card-bordered" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div
+            key={r.code}
+            className="card-bordered"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              outline: dual && selected === r.code ? '2px solid var(--primary)' : undefined,
+            }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span className="t-17" style={{ fontWeight: 700 }}>{r.tipo}</span>
               <span
@@ -92,7 +106,8 @@ export const ReportHistoryPage: React.FC<Props> = ({ onNavigate }) => {
               type="button"
               onClick={() => {
                 appSession.selectedReportCode = r.code;
-                onNavigate(done ? 'estado-robo-atendido' : 'estado-en-revision');
+                if (dual) setSelected(r.code);
+                else onNavigate(done ? 'estado-robo-atendido' : 'estado-en-revision');
               }}
               style={{
                 alignSelf: 'flex-start',
@@ -113,6 +128,21 @@ export const ReportHistoryPage: React.FC<Props> = ({ onNavigate }) => {
           </div>
         );
       })}
+    </div>
+    </div>
+    <div className="dual-hinge" aria-hidden="true" />
+    {dual && (
+      <div className="dual-side">
+        <p className="t-13" style={{ color: 'var(--text2)', fontWeight: 600 }}>Pantalla 2 · Estado del reporte</p>
+        {selected ? (
+          <ReportStatusPage key={selected} screen="estado-en-revision" draft={emptyDraft} onNavigate={onNavigate} embedded />
+        ) : (
+          <div className="dual-empty">
+            <p className="t-15">Toca "Ver estado" en un reporte para ver aquí su seguimiento.</p>
+          </div>
+        )}
+      </div>
+    )}
     </div>
   </div>
   );

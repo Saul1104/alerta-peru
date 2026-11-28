@@ -6,9 +6,11 @@ interface Props {
   screen: 'estado-en-revision' | 'estado-robo-atendido' | 'estado-asalto-atendido';
   draft: ReportDraft;
   onNavigate: (s: ScreenId) => void;
+  /** Mostrado dentro de otra pantalla (segunda pantalla en modo doble). */
+  embedded?: boolean;
 }
 
-export const ReportStatusPage: React.FC<Props> = ({ screen, draft, onNavigate }) => {
+export const ReportStatusPage: React.FC<Props> = ({ screen, draft, onNavigate, embedded = false }) => {
   const [report, setReport] = useState<ReportDto | null>(null);
   const [error, setError] = useState('');
   const code = appSession.selectedReportCode;
@@ -70,8 +72,11 @@ export const ReportStatusPage: React.FC<Props> = ({ screen, draft, onNavigate })
       : demoData;
 
   return (
-    <div className="page-container">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div
+      className={embedded ? undefined : 'page-container'}
+      style={embedded ? { display: 'flex', flexDirection: 'column', gap: 20 } : undefined}
+    >
+      <div style={{ display: embedded ? 'none' : 'flex', alignItems: 'center', gap: 8 }}>
         <button
           onClick={() => onNavigate('historial')}
           style={{ width: 48, height: 48, background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -180,9 +185,11 @@ export const ReportStatusPage: React.FC<Props> = ({ screen, draft, onNavigate })
         </div>
       </div>
 
-      <button className="btn-secondary" onClick={() => onNavigate('inicio')}>
-        Volver al inicio
-      </button>
+      {!embedded && (
+        <button className="btn-secondary" onClick={() => onNavigate('inicio')}>
+          Volver al inicio
+        </button>
+      )}
     </div>
   );
 };

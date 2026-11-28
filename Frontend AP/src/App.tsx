@@ -13,6 +13,7 @@ import { AuthViews } from './components/AuthViews';
 import { ReportFlowViews } from './components/ReportFlowViews';
 import { MainTabsViews } from './components/MainTabsViews';
 import { DesignSystemView, MailingView } from './components/DesignSystemView';
+import { VoiceAssistant } from './components/VoiceAssistant';
 
 const GUIDED_TOUR_STEPS = [
   {
@@ -105,6 +106,37 @@ const AUTH_SCREENS: ScreenId[] = [
 export function App() {
   const [screen, setScreen] = useState<ScreenId>('bienvenida');
   const [modal, setModal] = useState<ModalType>(null);
+
+  // Pantallas duales: se detecta un plegable / doble pantalla real (viewport segments)
+  // o se simula con el botón "Pantalla doble" de la barra del prototipo.
+  const dualQuery = '(horizontal-viewport-segments: 2)';
+  const [dualDevice, setDualDevice] = useState(() => {
+    try {
+      return window.matchMedia(dualQuery).matches;
+    } catch {
+      return false;
+    }
+  });
+  const [dualSimulated, setDualSimulated] = useState(false);
+  useEffect(() => {
+    let mq: MediaQueryList;
+    try {
+      mq = window.matchMedia(dualQuery);
+    } catch {
+      return;
+    }
+    const onChange = () => setDualDevice(mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+  const dual = dualDevice || dualSimulated;
+  const protoForced = (() => {
+    try {
+      return new URLSearchParams(window.location.search).has('proto');
+    } catch {
+      return false;
+    }
+  })();
 
   const [acc, setAcc] = useState<AccessibilityState>({
     darkMode: false,
@@ -288,9 +320,9 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${dual ? 'dual-mode' : ''}`}>
       {/* Barra superior interactiva de navegación rápida del prototipo Figma AP3 */}
-      <header className="proto-bar">
+      <header className={`proto-bar ${protoForced ? 'proto-forced' : ''}`}>
         <div className="proto-bar-group">
           <div
             onClick={() => setScreen('bienvenida')}
@@ -413,6 +445,14 @@ export function App() {
           >
             Lector de pantalla
           </button>
+
+          <button
+            className={`proto-chip ${dual ? 'active' : ''}`}
+            onClick={() => setDualSimulated((v) => !v)}
+            title="Simula un dispositivo de doble pantalla o plegable"
+          >
+            Pantalla doble
+          </button>
         </div>
       </header>
 
@@ -461,6 +501,7 @@ export function App() {
             <MainTabsViews
               screen={screen}
               acc={acc}
+              dual={dual}
               profile={profile}
               setProfile={setProfile}
               setAcc={setAcc}
@@ -472,6 +513,8 @@ export function App() {
           {screen === 'mailing' && <MailingView onNavigate={setScreen} />}
           {screen === 'sistema-diseno' && <DesignSystemView onNavigate={setScreen} />}
         </main>
+
+        {showNav && <VoiceAssistant onNavigate={setScreen} onOpenModal={setModal} setAcc={setAcc} />}
 
         {showNav && (
           <nav className="app-nav" aria-label="Navegación principal">

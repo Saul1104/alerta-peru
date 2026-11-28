@@ -1,0 +1,14 @@
+{
+  "name": "Alerta Perú",
+  "short_name": "Alerta Perú",
+  "description": "Reporta. Protege. Actúa.",
+  "lang": "es-PE",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf6f3",
+  "theme_color": "#541a2e",
+  "icons": [
+    { "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

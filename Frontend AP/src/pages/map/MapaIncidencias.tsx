@@ -20,10 +20,11 @@ const TYPE_FILTER: Record<'Robos' | 'Asaltos', string> = {
 const statusLabel = (s: ReportStatus) => (s === 'ATENDIDO' ? 'Reporte atendido' : 'En revisión');
 
 interface Props {
+  dual?: boolean;
   onNavigate: (s: ScreenId) => void;
 }
 
-export const MapPage: React.FC<Props> = ({ onNavigate }) => {
+export const MapPage: React.FC<Props> = ({ dual = false, onNavigate }) => {
   const [mapFilter, setMapFilter] = useState<'Todos' | 'Robos' | 'Asaltos'>('Todos');
   const [selected, setSelected] = useState<string | null>(null);
   const [mapSearch, setMapSearch] = useState('');
@@ -58,11 +59,16 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
         zoneLabel: `${active.distrito} · ubicación aproximada`,
         dateLabel: `${displayDate(active.fecha)} · ${active.code}`,
       }
-    : { title: 'Sin incidentes', status: '—', zoneLabel: error || 'No hay incidentes para este filtro.', dateLabel: '' };
+    : incidents === null && !error
+      ? { title: 'Cargando incidentes…', status: '—', zoneLabel: 'Un momento, por favor.', dateLabel: '' }
+      : { title: 'Sin incidentes', status: '—', zoneLabel: error || 'No hay incidentes para este filtro.', dateLabel: '' };
 
   return (
-    <div className="page-container">
+    <div className="page-container dual-page">
       <h1 className="t-24" style={{ fontWeight: 700 }}>Mapa de incidencias</h1>
+
+      <div className="dual-pane">
+      <div className="dual-side">
 
       <div className="field-box" style={{ minHeight: 48 }}>
         <img src="/assets/search.svg" alt="" width={20} height={20} />
@@ -241,6 +247,14 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
         </span>
       </div>
 
+      </div>
+      <div className="dual-hinge" aria-hidden="true" />
+      <div className="dual-side">
+      {dual && (
+        <p className="t-13" style={{ color: 'var(--text2)', fontWeight: 600 }}>
+          Pantalla 2 · Detalle del incidente seleccionado
+        </p>
+      )}
       {/* Tarjeta de incidencia seleccionada / Detalle de incidente */}
       <div
         className="card-surface"
@@ -248,7 +262,7 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
           display: 'flex',
           flexDirection: 'column',
           gap: 6,
-          border: showMapDetailSheet ? '2px solid var(--primary)' : '1.5px solid var(--divider)',
+          border: showMapDetailSheet || dual ? '2px solid var(--primary)' : '1.5px solid var(--divider)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -272,7 +286,7 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
           Sin datos personales ni direcciones exactas.
         </p>
 
-        {!showMapDetailSheet && (
+        {!showMapDetailSheet && !dual && (
           <button
             type="button"
             className="btn-secondary"
@@ -283,7 +297,7 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
           </button>
         )}
 
-        {showMapDetailSheet && (
+        {(showMapDetailSheet || dual) && (
           <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--divider)', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <p className="t-14">
               <strong>Resumen del reporte ciudadano:</strong> Reporte registrado de forma anónima. Ubicación redondeada a nivel de manzana para proteger la privacidad conforme a la Ley 29733.
@@ -292,12 +306,16 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
               <button className="btn-primary" onClick={() => onNavigate('denuncia-paso-1')}>
                 Reportar incidente similar
               </button>
-              <button className="btn-secondary" onClick={() => setShowMapDetailSheet(false)}>
-                Cerrar detalle
-              </button>
+              {!dual && (
+                <button className="btn-secondary" onClick={() => setShowMapDetailSheet(false)}>
+                  Cerrar detalle
+                </button>
+              )}
             </div>
           </div>
         )}
+      </div>
+      </div>
       </div>
     </div>
   );
