@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ModalType, ReportDraft, ScreenId } from '../../types';
 import { ReportProgress } from './ProgresoDenuncia';
 
@@ -15,6 +15,19 @@ export const Step6ReviewPage: React.FC<Props> = ({
   onNavigate,
   onOpenModal,
 }) => {
+  const [error, setError] = useState('');
+
+  const send = () => {
+    if (!draft.tipo) return setError('Falta el tipo de incidente (paso 1).');
+    if (draft.descripcion.trim().length < 10) return setError('La descripción debe tener al menos 10 caracteres (paso 2).');
+    if (!/^\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{4}$/.test(draft.fecha.trim())) return setError('Escribe la fecha como dd/mm/aaaa (paso 2).');
+    if (!/^\d{1,2}:\d{2}$/.test(draft.hora.trim())) return setError('Escribe la hora como hh:mm (paso 2).');
+    if (!draft.distrito || !draft.direccion.trim()) return setError('Falta el distrito o la dirección (paso 3).');
+    if (!draft.confirmado) return setError('Debes confirmar que los datos son correctos.');
+    setError('');
+    onNavigate('enviando-denuncia');
+  };
+
   const rows = [
     { label: 'Tipo', value: draft.tipo || 'Sin completar', target: 'denuncia-paso-1' as ScreenId },
     { label: 'Descripción', value: draft.descripcion || 'Sin completar', target: 'denuncia-paso-2' as ScreenId },
@@ -99,7 +112,14 @@ export const Step6ReviewPage: React.FC<Props> = ({
         </p>
       </div>
 
-      <button className="btn-primary" onClick={() => onNavigate('enviando-denuncia')}>
+      {error && (
+        <div className="alert-box alert-error" role="alert">
+          <img src="/assets/alert-error.svg" alt="" width={24} height={24} />
+          <p className="t-14">{error}</p>
+        </div>
+      )}
+
+      <button className="btn-primary" onClick={send}>
         Enviar denuncia
       </button>
 

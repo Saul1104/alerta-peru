@@ -1,16 +1,10 @@
 import React, { useState } from 'react';
-import { ScreenId } from '../../types';
-
-interface ProfileData {
-  name: string;
-  district: string;
-  email: string;
-  phone: string;
-}
+import { ProfileState, ScreenId } from '../../types';
+import { api, ApiError } from '../../api';
 
 interface Props {
-  profile: ProfileData;
-  setProfile: React.Dispatch<React.SetStateAction<ProfileData>>;
+  profile: ProfileState;
+  setProfile: React.Dispatch<React.SetStateAction<ProfileState>>;
   onNavigate: (s: ScreenId) => void;
 }
 
@@ -20,6 +14,29 @@ export const PersonalDataPage: React.FC<Props> = ({
   onNavigate,
 }) => {
   const [savedNotice, setSavedNotice] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const save = async () => {
+    setError('');
+    if (!profile.name.trim() || !profile.email.trim()) return setError('El nombre y el correo son obligatorios.');
+    setLoading(true);
+    try {
+      const p = await api.updateMe({
+        name: profile.name,
+        district: profile.district,
+        email: profile.email,
+        phone: profile.phone,
+      });
+      setProfile((prev) => ({ ...prev, name: p.name, district: p.district ?? '', email: p.email, phone: p.phone ?? '' }));
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 3000);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudieron guardar los cambios.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="page-container">
@@ -56,7 +73,7 @@ export const PersonalDataPage: React.FC<Props> = ({
       <div className="field-group">
         <label className="field-label">DNI</label>
         <div className="field-box" style={{ opacity: 0.85 }}>
-          <input className="field-input" value="•••• 5678" readOnly />
+          <input className="field-input" value={profile.maskedDni} readOnly />
         </div>
       </div>
 
@@ -93,14 +110,15 @@ export const PersonalDataPage: React.FC<Props> = ({
         </div>
       </div>
 
-      <button
-        className="btn-primary"
-        onClick={() => {
-          setSavedNotice(true);
-          setTimeout(() => setSavedNotice(false), 3000);
-        }}
-      >
-        Actualizar datos
+      {error && (
+        <div className="alert-box alert-error" role="alert">
+          <img src="/assets/alert-error.svg" alt="" width={24} height={24} />
+          <p className="t-14">{error}</p>
+        </div>
+      )}
+
+      <button className="btn-primary" onClick={save} disabled={loading}>
+        {loading ? 'Guardando…' : 'Actualizar datos'}
       </button>
     </div>
   );

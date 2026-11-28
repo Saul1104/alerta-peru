@@ -1,15 +1,58 @@
 import React, { useState } from 'react';
-import { ScreenId } from '../../types';
+import { ProfileState, ScreenId } from '../../types';
+import { api, ApiError, appSession } from '../../api';
 
 interface Props {
   screen: 'ap3-eliminar-1' | 'ap3-eliminar-2' | 'eliminar-cuenta' | 'ap3-eliminar-4';
+  profile: ProfileState;
   onNavigate: (s: ScreenId) => void;
 }
 
-export const DeleteAccountFlowPage: React.FC<Props> = ({ screen, onNavigate }) => {
-  const [delPass, setDelPass] = useState('••••••••');
+export const DeleteAccountFlowPage: React.FC<Props> = ({ screen, profile, onNavigate }) => {
+  const [delPass, setDelPass] = useState('');
   const [delShowPass, setDelShowPass] = useState(false);
-  const [delConfirmed, setDelConfirmed] = useState(true);
+  const [delConfirmed, setDelConfirmed] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const requestDeletion = async () => {
+    setError('');
+    if (!delPass) return setError('Ingresa tu contraseña para continuar.');
+    if (!delConfirmed) return setError('Debes confirmar que entiendes la eliminación.');
+    setLoading(true);
+    try {
+      const r = await api.deleteAccount(delPass, true);
+      appSession.deletion = { email: profile.email, password: delPass, purgeAfter: r.purgeAfter };
+      api.clearSession();
+      setDelPass('');
+      onNavigate('ap3-eliminar-4');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo solicitar la eliminación.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cancelDeletion = async () => {
+    setError('');
+    const d = appSession.deletion;
+    if (!d) return onNavigate('login');
+    setLoading(true);
+    try {
+      await api.cancelDeletion(d.email, d.password);
+      await api.login(d.email, d.password);
+      appSession.deletion = null;
+      onNavigate('perfil');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo cancelar la eliminación.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const purgeDate = appSession.deletion
+    ? new Date(appSession.deletion.purgeAfter).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' })
+    : '';
 
   if (screen === 'ap3-eliminar-1') {
     return (
@@ -172,7 +215,14 @@ export const DeleteAccountFlowPage: React.FC<Props> = ({ screen, onNavigate }) =
           <p className="t-14">Entiendo que esta acción eliminará mi cuenta tras el periodo de gracia.</p>
         </div>
 
-        <button className="btn-danger-solid" onClick={() => onNavigate('ap3-eliminar-4')}>
+        {error && (
+          <div className="alert-box alert-error" role="alert">
+            <img src="/assets/alert-error.svg" alt="" width={24} height={24} />
+            <p className="t-14">{error}</p>
+          </div>
+        )}
+
+        <button className="btn-danger-solid" onClick={requestDeletion} disabled={loading}>
           Sí, eliminar mi cuenta
         </button>
         <button className="btn-secondary" onClick={() => onNavigate('perfil')}>
@@ -195,20 +245,26 @@ export const DeleteAccountFlowPage: React.FC<Props> = ({ screen, onNavigate }) =
 
       <h2 className="t-24" style={{ fontWeight: 700 }}>Solicitud registrada</h2>
       <p className="t-16" style={{ color: 'var(--text2)' }}>
-        Tu cuenta se eliminará el 7 de diciembre de 2026. Hasta esa fecha puedes cancelar la eliminación iniciando sesión.
+        Tu cuenta se eliminará el {purgeDate}. Hasta esa fecha puedes cancelar la eliminación iniciando sesión.
       </p>
 
       <div className="alert-box alert-info" style={{ textAlign: 'left' }}>
         <img src="/assets/alert-info.svg" alt="" width={24} height={24} />
         <p className="t-14">
-          Te enviamos un correo comprobante a maria.valdez@example.com con los pasos para cancelar.
+          Para cancelar la eliminación, vuelve a iniciar sesión antes de esa fecha o usa el botón de abajo.
         </p>
       </div>
 
-      <button className="btn-primary" onClick={() => onNavigate('perfil')}>
+      {error && (
+        <div className="alert-box alert-error" role="alert" style={{ textAlign: 'left' }}>
+          <img src="/assets/alert-error.svg" alt="" width={24} height={24} />
+          <p className="t-14">{error}</p>
+        </div>
+      )}
+      <button className="btn-primary" onClick={cancelDeletion} disabled={loading}>
         Cancelar la eliminación
       </button>
-      <button className="btn-destructive" onClick={() => onNavigate('cuenta-eliminada')}>
+      <button className="btn-destructive" onClick={() => { appSession.deletion = null; onNavigate('cuenta-eliminada'); }}>
         Eliminar cuenta ahora
       </button>
     </div>

@@ -1,15 +1,8 @@
 import React from 'react';
-import { AccessibilityState, ModalType, ScreenId } from '../../types';
-
-interface ProfileData {
-  name: string;
-  district: string;
-  email: string;
-  phone: string;
-}
+import { AccessibilityState, ModalType, ProfileState, ScreenId } from '../../types';
 
 interface Props {
-  profile: ProfileData;
+  profile: ProfileState;
   setAcc: React.Dispatch<React.SetStateAction<AccessibilityState>>;
   onNavigate: (s: ScreenId) => void;
   onOpenModal: (m: ModalType) => void;

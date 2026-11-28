@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ScreenId } from '../../types';
+import { api, ApiError } from '../../api';
 
 interface Props {
   isError: boolean;
@@ -10,6 +11,32 @@ export const LoginPage: React.FC<Props> = ({ isError, onNavigate }) => {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPass, setLoginPass] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const showError = isError || failed;
+
+  const submit = async () => {
+    setFailed(false);
+    setMessage('');
+    if (!loginEmail.trim() || !loginPass) {
+      setFailed(true);
+      setMessage('Ingresa tu correo y tu contraseña.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await api.login(loginEmail.trim(), loginPass);
+      onNavigate('intro-1');
+    } catch (e) {
+      setFailed(true);
+      if (e instanceof ApiError && e.status === 0) setMessage(e.message);
+      else if (e instanceof ApiError && e.status === 429) setMessage('Demasiados intentos. Espera un minuto.');
+      else setMessage('');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="page-container auth-container">
@@ -41,18 +68,18 @@ export const LoginPage: React.FC<Props> = ({ isError, onNavigate }) => {
         </p>
       </div>
 
-      {isError && (
+      {showError && (
         <div className="alert-box alert-error">
           <img src="/assets/alert-error.svg" alt="" width={24} height={24} />
           <p className="t-14">
-            El correo o la contraseña no coinciden. Verifica tus datos o recupera tu cuenta.
+            {message || 'El correo o la contraseña no coinciden. Verifica tus datos o recupera tu cuenta.'}
           </p>
         </div>
       )}
 
       <div className="field-group">
         <label className="field-label">Correo electrónico</label>
-        <div className={`field-box ${isError ? 'error' : ''}`}>
+        <div className={`field-box ${showError ? 'error' : ''}`}>
           <input
             type="email"
             className="field-input"
@@ -65,7 +92,7 @@ export const LoginPage: React.FC<Props> = ({ isError, onNavigate }) => {
 
       <div className="field-group">
         <label className="field-label">Contraseña</label>
-        <div className={`field-box ${isError ? 'error' : ''}`}>
+        <div className={`field-box ${showError ? 'error' : ''}`}>
           <input
             type={showPass ? 'text' : 'password'}
             className="field-input"
@@ -95,8 +122,8 @@ export const LoginPage: React.FC<Props> = ({ isError, onNavigate }) => {
         </button>
       </div>
 
-      <button className="btn-primary" onClick={() => onNavigate('intro-1')}>
-        Iniciar sesión
+      <button className="btn-primary" onClick={submit} disabled={loading}>
+        {loading ? 'Ingresando…' : 'Iniciar sesión'}
       </button>
 
       <p className="t-15" style={{ color: 'var(--text2)', textAlign: 'center' }}>

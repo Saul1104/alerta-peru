@@ -1,10 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityState,
+  emptyDraft,
+  emptyProfile,
   ModalType,
+  ProfileState,
   ReportDraft,
   ScreenId,
 } from './types';
+import { api, ApiError, appSession, isLoggedIn, loginEpoch } from './api';
 import { AuthViews } from './components/AuthViews';
 import { ReportFlowViews } from './components/ReportFlowViews';
 import { MainTabsViews } from './components/MainTabsViews';
@@ -113,19 +117,79 @@ export function App() {
     guidedTourStep: null,
   });
 
-  const [draft, setDraft] = useState<ReportDraft>({
-    tipo: '',
-    descripcion: '',
-    fecha: '',
-    hora: '',
-    distrito: '',
-    direccion: '',
-    archivos: [],
-    identidad: 'anonima',
-    telefono: '',
-    correo: '',
-    confirmado: false,
-  });
+  const [draft, setDraft] = useState<ReportDraft>({ ...emptyDraft });
+  const [profile, setProfile] = useState<ProfileState>({ ...emptyProfile });
+
+  // --- Conexión con el backend: carga de perfil/accesibilidad tras iniciar sesión ---
+  const sessionLoaded = useRef(false);
+  const loadedEpoch = useRef(-1);
+  const lastSavedAcc = useRef('');
+
+  useEffect(() => {
+    if (!isLoggedIn()) return;
+    if (sessionLoaded.current && loadedEpoch.current === loginEpoch()) return;
+    sessionLoaded.current = true;
+    loadedEpoch.current = loginEpoch();
+    (async () => {
+      try {
+        const [me, a11y] = await Promise.all([api.me(), api.getAccessibility()]);
+        setProfile({
+          name: me.name,
+          district: me.district ?? '',
+          email: me.email,
+          phone: me.phone ?? '',
+          maskedDni: me.maskedDni,
+          anonymousDefault: me.anonymousDefault,
+          shareContactDefault: me.shareContactDefault,
+        });
+        lastSavedAcc.current = JSON.stringify(a11y);
+        setAcc((p) => ({ ...p, ...a11y }));
+      } catch (e) {
+        sessionLoaded.current = false;
+        loadedEpoch.current = -1;
+        if (e instanceof ApiError && e.status === 401) {
+          api.clearSession();
+          setScreen('login');
+        }
+      }
+    })();
+  }, [screen]);
+
+  // Guarda las preferencias de accesibilidad en el backend cuando el usuario las cambia.
+  useEffect(() => {
+    if (!isLoggedIn() || !sessionLoaded.current) return;
+    const dto = {
+      darkMode: acc.darkMode,
+      daltonismo: acc.daltonismo,
+      fontSize: acc.fontSize,
+      highContrast: acc.highContrast,
+      reducedTransparency: acc.reducedTransparency,
+      screenReader: acc.screenReader,
+    };
+    const serialized = JSON.stringify(dto);
+    if (serialized === lastSavedAcc.current) return;
+    const timer = setTimeout(() => {
+      api
+        .setAccessibility(dto)
+        .then(() => {
+          lastSavedAcc.current = serialized;
+        })
+        .catch(() => {
+          /* se reintentará en el siguiente cambio */
+        });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [acc]);
+
+  const logout = async () => {
+    await api.logout();
+    sessionLoaded.current = false;
+    lastSavedAcc.current = '';
+    appSession.selectedReportCode = null;
+    appSession.editingCode = null;
+    setProfile({ ...emptyProfile });
+    setDraft({ ...emptyDraft });
+  };
 
   // Sincronizar atributos de tema/accesibilidad en el documento
   useEffect(() => {
@@ -397,6 +461,8 @@ export function App() {
             <MainTabsViews
               screen={screen}
               acc={acc}
+              profile={profile}
+              setProfile={setProfile}
               setAcc={setAcc}
               onNavigate={setScreen}
               onOpenModal={setModal}
@@ -489,8 +555,9 @@ export function App() {
             </p>
             <button
               className="btn-primary"
-              onClick={() => {
+              onClick={async () => {
                 setModal(null);
+                await logout();
                 setScreen('bienvenida');
               }}
             >

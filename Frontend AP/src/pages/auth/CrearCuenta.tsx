@@ -1,17 +1,45 @@
 import React, { useState } from 'react';
 import { ScreenId } from '../../types';
+import { api, ApiError, appSession } from '../../api';
 
 interface Props {
   onNavigate: (s: ScreenId) => void;
 }
 
 export const RegisterPage: React.FC<Props> = ({ onNavigate }) => {
-  const [regName, setRegName] = useState('María Valdez');
-  const [regDni, setRegDni] = useState('45891234');
-  const [regEmail, setRegEmail] = useState('maria.valdez@example.com');
-  const [regPass, setRegPass] = useState('Alerta2026');
-  const [regPass2, setRegPass2] = useState('Alerta2026');
-  const [acceptPolicy, setAcceptPolicy] = useState(true);
+  const [regName, setRegName] = useState('');
+  const [regDni, setRegDni] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPass, setRegPass] = useState('');
+  const [regPass2, setRegPass2] = useState('');
+  const [acceptPolicy, setAcceptPolicy] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    setError('');
+    if (!regName.trim()) return setError('Escribe tu nombre completo.');
+    if (!/^\d{8}$/.test(regDni)) return setError('El DNI debe tener 8 dígitos.');
+    if (regPass.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
+    if (regPass !== regPass2) return setError('Las contraseñas no coinciden.');
+    if (!acceptPolicy) return setError('Debes aceptar la Política de privacidad.');
+    setLoading(true);
+    try {
+      const r = await api.register({
+        name: regName.trim(),
+        dni: regDni,
+        email: regEmail.trim(),
+        password: regPass,
+        acceptPolicy,
+      });
+      appSession.pending = { email: regEmail.trim(), password: regPass, localCode: r.localCode };
+      onNavigate('verificar-codigo');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo crear la cuenta.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="page-container auth-container">
@@ -95,8 +123,15 @@ export const RegisterPage: React.FC<Props> = ({ onNavigate }) => {
         </p>
       </div>
 
-      <button className="btn-primary" onClick={() => onNavigate('verificar-codigo')}>
-        Crear cuenta
+      {error && (
+        <div className="alert-box alert-error" role="alert">
+          <img src="/assets/alert-error.svg" alt="" width={24} height={24} />
+          <p className="t-14">{error}</p>
+        </div>
+      )}
+
+      <button className="btn-primary" onClick={submit} disabled={loading}>
+        {loading ? 'Creando cuenta…' : 'Crear cuenta'}
       </button>
 
       <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }} className="t-15">

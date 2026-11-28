@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ReportDraft, ScreenId } from '../../types';
+import { api, ApiError, appSession, displayDate, ReportDto } from '../../api';
 
 interface Props {
   screen: 'estado-en-revision' | 'estado-robo-atendido' | 'estado-asalto-atendido';
@@ -8,8 +9,26 @@ interface Props {
 }
 
 export const ReportStatusPage: React.FC<Props> = ({ screen, draft, onNavigate }) => {
-  const isAtendido = screen !== 'estado-en-revision';
-  const reportData = {
+  const [report, setReport] = useState<ReportDto | null>(null);
+  const [error, setError] = useState('');
+  const code = appSession.selectedReportCode;
+
+  useEffect(() => {
+    if (!code) return;
+    let active = true;
+    setError('');
+    api
+      .getReport(code)
+      .then((r) => active && setReport(r))
+      .catch((e) => active && setError(e instanceof ApiError ? e.message : 'No se pudo cargar el reporte.'));
+    return () => {
+      active = false;
+    };
+  }, [code]);
+
+  const live = code && report && report.code === code ? report : null;
+  const isAtendido = live ? live.status === 'ATENDIDO' : screen !== 'estado-en-revision';
+  const demoData = {
     'estado-en-revision': {
       code: 'AP-2026-0412',
       subtitle: `${draft.tipo} · ${draft.fecha}`,
@@ -32,6 +51,23 @@ export const ReportStatusPage: React.FC<Props> = ({ screen, draft, onNavigate })
       step3Desc: 'Atendido por Policía Nacional · Patrullaje integrado.',
     },
   }[screen];
+  const reportData = live
+    ? {
+        code: live.code,
+        subtitle: `${live.tipo} · ${displayDate(live.fecha)} · ${live.distrito}`,
+        badge: live.status === 'ATENDIDO' ? 'Estado actual: Reporte atendido' : 'Estado actual: En revisión',
+        step3Status: live.attendedAt ? `Completado el ${displayDate(live.attendedAt)}` : 'Pendiente',
+        step3Desc: live.status === 'ATENDIDO' ? 'Tu reporte fue atendido por las autoridades.' : 'Te avisaremos si cambia el estado.',
+      }
+    : code
+      ? {
+          code,
+          subtitle: error || 'Cargando estado…',
+          badge: 'Estado actual: En revisión',
+          step3Status: 'Pendiente',
+          step3Desc: 'Te avisaremos si cambia el estado.',
+        }
+      : demoData;
 
   return (
     <div className="page-container">

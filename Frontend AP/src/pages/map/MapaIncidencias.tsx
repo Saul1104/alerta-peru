@@ -1,38 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScreenId } from '../../types';
+import { api, ApiError, displayDate, MapIncident, ReportStatus } from '../../api';
 
-const MAP_ZONES = {
-  A: {
-    code: 'R',
-    type: 'Robo',
-    title: 'Robo de celular',
-    zoneLabel: 'Zona A · ubicación aproximada (Parque Kennedy / Av. Larco)',
-    dateLabel: '04 oct 2026 · 18:30 · Incidencia ficticia',
-    status: 'En revisión',
-    left: '43%',
-    top: '44%',
-  },
-  B: {
-    code: 'R',
-    type: 'Robo',
-    title: 'Arrebato de cartera en vía pública',
-    zoneLabel: 'Zona B · ubicación aproximada (Av. Pardo / Malecón)',
-    dateLabel: '03 oct 2026 · 20:15 · Incidencia ficticia',
-    status: 'Reporte atendido',
-    left: '16%',
-    top: '23%',
-  },
-  C: {
-    code: 'A',
-    type: 'Asalto',
-    title: 'Asalto a transeúnte',
-    zoneLabel: 'Zona C · ubicación aproximada (Av. Benavides / Av. Arequipa)',
-    dateLabel: '02 oct 2026 · 21:40 · Incidencia ficticia',
-    status: 'Reporte atendido',
-    left: '68%',
-    top: '48%',
-  },
+// El backend no guarda coordenadas: cada incidente se ubica de forma aproximada y estable
+// sobre el plano referencial a partir de su código.
+const hash = (str: string) => {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h;
 };
+const pinPosition = (code: string) => ({
+  left: `${20 + (hash(code) % 60)}%`,
+  top: `${12 + (hash(code + 'y') % 68)}%`,
+});
+const TYPE_FILTER: Record<'Robos' | 'Asaltos', string> = {
+  Robos: 'Robo o asalto',
+  Asaltos: 'Violencia o agresión',
+};
+const statusLabel = (s: ReportStatus) => (s === 'ATENDIDO' ? 'Reporte atendido' : 'En revisión');
 
 interface Props {
   onNavigate: (s: ScreenId) => void;
@@ -40,11 +25,40 @@ interface Props {
 
 export const MapPage: React.FC<Props> = ({ onNavigate }) => {
   const [mapFilter, setMapFilter] = useState<'Todos' | 'Robos' | 'Asaltos'>('Todos');
-  const [mapZone, setMapZone] = useState<'A' | 'B' | 'C'>('A');
-  const [mapSearch, setMapSearch] = useState('Miraflores, Lima');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [mapSearch, setMapSearch] = useState('');
+  const [incidents, setIncidents] = useState<MapIncident[] | null>(null);
+  const [error, setError] = useState('');
   const [showMapDetailSheet, setShowMapDetailSheet] = useState(false);
 
-  const activeIncident = MAP_ZONES[mapZone];
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      setError('');
+      api
+        .incidents(mapSearch, mapFilter === 'Todos' ? undefined : TYPE_FILTER[mapFilter])
+        .then((r) => {
+          if (!active) return;
+          setIncidents(r);
+          setSelected((cur) => (cur && r.some((i) => i.code === cur) ? cur : (r[0]?.code ?? null)));
+        })
+        .catch((e) => active && setError(e instanceof ApiError ? e.message : 'No se pudo cargar el mapa.'));
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [mapSearch, mapFilter]);
+
+  const active = (incidents ?? []).find((i) => i.code === selected) ?? null;
+  const activeIncident = active
+    ? {
+        title: active.tipo,
+        status: statusLabel(active.status),
+        zoneLabel: `${active.distrito} · ubicación aproximada`,
+        dateLabel: `${displayDate(active.fecha)} · ${active.code}`,
+      }
+    : { title: 'Sin incidentes', status: '—', zoneLabel: error || 'No hay incidentes para este filtro.', dateLabel: '' };
 
   return (
     <div className="page-container">
@@ -69,8 +83,6 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
               type="button"
               onClick={() => {
                 setMapFilter(f);
-                if (f === 'Asaltos') setMapZone('C');
-                if (f === 'Robos' && mapZone === 'C') setMapZone('A');
               }}
               style={{
                 height: 44,
@@ -97,7 +109,7 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
       <div className="alert-box alert-info">
         <img src="/assets/alert-info.svg" alt="" width={24} height={24} />
         <p className="t-14">
-          Incidentes y ubicaciones de demostración. No son datos reales ni en tiempo real.
+          Ubicaciones aproximadas sobre un plano referencial. Solo se muestran datos resumidos y anónimos.
         </p>
       </div>
 
@@ -173,20 +185,19 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
         </div>
 
         {/* Pines interactivos */}
-        {(['A', 'B', 'C'] as const).map((zoneKey) => {
-          const z = MAP_ZONES[zoneKey];
-          if (mapFilter === 'Robos' && z.type !== 'Robo') return null;
-          if (mapFilter === 'Asaltos' && z.type !== 'Asalto') return null;
-          const isSelected = mapZone === zoneKey;
+        {(incidents ?? []).map((inc) => {
+          const pos = pinPosition(inc.code);
+          const z = { ...pos, title: inc.tipo, isRobo: inc.tipo === 'Robo o asalto' };
+          const isSelected = selected === inc.code;
           return (
             <button
-              key={zoneKey}
+              key={inc.code}
               type="button"
               onClick={() => {
-                setMapZone(zoneKey);
+                setSelected(inc.code);
                 setShowMapDetailSheet(true);
               }}
-              title={`Seleccionar ${z.title} (Zona ${zoneKey})`}
+              title={`Seleccionar ${z.title} (${inc.distrito})`}
               style={{
                 position: 'absolute',
                 left: z.left,
@@ -194,7 +205,7 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
                 width: isSelected ? 42 : 34,
                 height: isSelected ? 42 : 34,
                 borderRadius: 21,
-                background: z.type === 'Robo' ? 'var(--danger)' : 'var(--secondary)',
+                background: z.isRobo ? 'var(--danger)' : 'var(--secondary)',
                 color: 'var(--onprimary)',
                 border: isSelected ? '4px solid var(--primary)' : '2px solid #ffffff',
                 fontWeight: 700,
@@ -205,7 +216,7 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
                 transition: 'all 0.15s ease',
               }}
             >
-              {z.code}
+              {inc.tipo.charAt(0).toUpperCase()}
             </button>
           );
         })}
@@ -226,7 +237,7 @@ export const MapPage: React.FC<Props> = ({ onNavigate }) => {
           <span className="t-13" style={{ fontWeight: 500 }}>Asalto</span>
         </div>
         <span className="t-13" style={{ color: 'var(--text2)' }}>
-          Toca un marcador en el mapa para cambiar de zona (Zona A, B o C).
+          Toca un marcador en el mapa para ver el detalle del incidente.
         </span>
       </div>
 

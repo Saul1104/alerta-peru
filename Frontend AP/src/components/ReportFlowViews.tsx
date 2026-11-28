@@ -41,7 +41,7 @@ export const ReportFlowViews: React.FC<Props> = ({
       return <Step6ReviewPage draft={draft} setDraft={setDraft} onNavigate={onNavigate} onOpenModal={onOpenModal} />;
     case 'enviando-denuncia':
     case 'confirmacion':
-      return <ReportSubmissionPage screen={screen} onNavigate={onNavigate} />;
+      return <ReportSubmissionPage screen={screen} draft={draft} setDraft={setDraft} onNavigate={onNavigate} />;
     case 'estado-en-revision':
     case 'estado-robo-atendido':
     case 'estado-asalto-atendido':

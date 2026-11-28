@@ -1,12 +1,41 @@
 import React, { useState } from 'react';
 import { ScreenId } from '../../types';
+import { api, ApiError, appSession } from '../../api';
 
 interface Props {
   onNavigate: (s: ScreenId) => void;
 }
 
 export const VerifyCodePage: React.FC<Props> = ({ onNavigate }) => {
-  const [otpDigits, setOtpDigits] = useState(['4', '8', '2', '9', '1', '3']);
+  const pending = appSession.pending;
+  // En modo desarrollo el backend devuelve el código (no hay servicio de correo configurado).
+  const [otpDigits, setOtpDigits] = useState<string[]>(
+    pending?.localCode ? pending.localCode.split('') : ['', '', '', '', '', ''],
+  );
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const maskedEmail = pending
+    ? pending.email.replace(/^(.{2}).*(@.*)$/, '$1***$2')
+    : 'tu correo';
+
+  const submit = async () => {
+    setError('');
+    if (!pending) return setError('Primero crea tu cuenta.');
+    const code = otpDigits.join('');
+    if (!/^\d{6}$/.test(code)) return setError('Ingresa los 6 dígitos del código.');
+    setLoading(true);
+    try {
+      await api.verify(pending.email, code);
+      await api.login(pending.email, pending.password);
+      appSession.pending = null;
+      onNavigate('cuenta-creada');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo verificar el código.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="page-container auth-container" style={{ alignItems: 'center' }}>
@@ -30,7 +59,7 @@ export const VerifyCodePage: React.FC<Props> = ({ onNavigate }) => {
         Revisa tu correo
       </h2>
       <p className="t-16" style={{ color: 'var(--text2)', textAlign: 'center' }}>
-        Enviamos un código de 6 dígitos a ma***@example.com. Ingrésalo para confirmar tu identidad.
+        Enviamos un código de 6 dígitos a {maskedEmail}. Ingrésalo para confirmar tu identidad.
       </p>
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
@@ -68,8 +97,15 @@ export const VerifyCodePage: React.FC<Props> = ({ onNavigate }) => {
         <p className="t-14">Si no lo ves, revisa tu carpeta de spam o correo no deseado.</p>
       </div>
 
-      <button className="btn-primary" onClick={() => onNavigate('cuenta-creada')}>
-        Verificar y crear cuenta
+      {error && (
+        <div className="alert-box alert-error" role="alert">
+          <img src="/assets/alert-error.svg" alt="" width={24} height={24} />
+          <p className="t-14">{error}</p>
+        </div>
+      )}
+
+      <button className="btn-primary" onClick={submit} disabled={loading}>
+        {loading ? 'Verificando…' : 'Verificar y crear cuenta'}
       </button>
       <button className="btn-secondary" onClick={() => onNavigate('crear-cuenta')}>
         Cambiar correo

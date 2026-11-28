@@ -78,7 +78,7 @@ export interface ReportDraft {
   hora: string;
   distrito: string;
   direccion: string;
-  archivos: { id: string; nombre: string; tipo: 'foto' | 'galeria' | 'archivo'; tamano: string }[];
+  archivos: { id: string; nombre: string; tipo: 'foto' | 'galeria' | 'archivo'; tamano: string; file?: File }[];
   identidad: 'anonima' | 'compartir';
   telefono: string;
   correo: string;
@@ -94,3 +94,37 @@ export type ModalType =
   | 'llamar-106'
   | 'llamar-115'
   | 'llamar-116';
+
+export const emptyDraft: ReportDraft = {
+  tipo: '',
+  descripcion: '',
+  fecha: '',
+  hora: '',
+  distrito: '',
+  direccion: '',
+  archivos: [],
+  identidad: 'anonima',
+  telefono: '',
+  correo: '',
+  confirmado: false,
+};
+
+export interface ProfileState {
+  name: string;
+  district: string;
+  email: string;
+  phone: string;
+  maskedDni: string;
+  anonymousDefault: boolean;
+  shareContactDefault: boolean;
+}
+
+export const emptyProfile: ProfileState = {
+  name: '',
+  district: '',
+  email: '',
+  phone: '',
+  maskedDni: '',
+  anonymousDefault: true,
+  shareContactDefault: false,
+};

@@ -1,13 +1,32 @@
 import React, { useState } from 'react';
-import { ScreenId } from '../../types';
+import { ProfileState, ScreenId } from '../../types';
+import { api, ApiError } from '../../api';
 
 interface Props {
+  profile: ProfileState;
+  setProfile: React.Dispatch<React.SetStateAction<ProfileState>>;
   onNavigate: (s: ScreenId) => void;
 }
 
-export const PrivacySecurityPage: React.FC<Props> = ({ onNavigate }) => {
-  const [privAnon, setPrivAnon] = useState(true);
-  const [privShare, setPrivShare] = useState(false);
+export const PrivacySecurityPage: React.FC<Props> = ({ profile, setProfile, onNavigate }) => {
+  const [privAnon, setPrivAnon] = useState(profile.anonymousDefault);
+  const [privShare, setPrivShare] = useState(profile.shareContactDefault);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const save = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const p = await api.setPreferences({ anonymousDefault: privAnon, shareContactDefault: privShare });
+      setProfile((prev) => ({ ...prev, anonymousDefault: p.anonymousDefault, shareContactDefault: p.shareContactDefault }));
+      onNavigate('perfil');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudieron guardar los cambios.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="page-container">
@@ -108,8 +127,15 @@ export const PrivacySecurityPage: React.FC<Props> = ({ onNavigate }) => {
         </div>
       </div>
 
-      <button className="btn-primary" onClick={() => onNavigate('perfil')}>
-        Guardar cambios
+      {error && (
+        <div className="alert-box alert-error" role="alert">
+          <img src="/assets/alert-error.svg" alt="" width={24} height={24} />
+          <p className="t-14">{error}</p>
+        </div>
+      )}
+
+      <button className="btn-primary" onClick={save} disabled={loading}>
+        {loading ? 'Guardando…' : 'Guardar cambios'}
       </button>
 
       {/* Zona de riesgo */}
