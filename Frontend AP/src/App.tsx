@@ -13,6 +13,7 @@ import { AuthViews } from './components/AuthViews';
 import { ReportFlowViews } from './components/ReportFlowViews';
 import { MainTabsViews } from './components/MainTabsViews';
 import { DesignSystemView, MailingView } from './components/DesignSystemView';
+import { ChatbotAsistente } from './components/ChatbotAsistente';
 
 const GUIDED_TOUR_STEPS = [
   {
@@ -761,6 +762,14 @@ export function App() {
           </div>
         );
       })()}
+
+      {/* Asistente virtual: orientación y accesos directos a las pantallas de la app */}
+      <ChatbotAsistente
+        onNavigate={setScreen}
+        onOpenModal={setModal}
+        hasNav={showNav}
+        visible={screen !== 'mailing' && screen !== 'sistema-diseno'}
+      />
     </div>
   );
 }
