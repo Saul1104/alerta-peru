@@ -46,7 +46,7 @@ CREATE TABLE evidence (
   filename VARCHAR(180) NOT NULL,
   content_type VARCHAR(80) NOT NULL,
   size_bytes BIGINT NOT NULL,
-  content BLOB NOT NULL,
+  content BYTEA NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 CREATE INDEX idx_evidence_report ON evidence(report_id);
