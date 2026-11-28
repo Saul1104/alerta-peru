@@ -26,3 +26,6 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Credenciales de las cuentas de demostración (no subir)
+cuentas-demo.local.md
