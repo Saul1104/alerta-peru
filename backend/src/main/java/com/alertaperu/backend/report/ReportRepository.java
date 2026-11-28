@@ -72,8 +72,8 @@ public class ReportRepository {
 
   public List<ReportDtos.MapIncident> map(String district, String type, int limit) {
     String sql = "SELECT code,type,district,CAST(occurred_at AS DATE) AS incident_day,status "
-      + "FROM reports WHERE (? IS NULL OR LOWER(district) LIKE LOWER(?)) "
-      + "AND (? IS NULL OR type=?) ORDER BY created_at DESC LIMIT ?";
+      + "FROM reports WHERE (CAST(? AS VARCHAR) IS NULL OR LOWER(district) LIKE LOWER(?)) "
+      + "AND (CAST(? AS VARCHAR) IS NULL OR type=?) ORDER BY created_at DESC LIMIT ?";
     String pattern = district == null ? null : "%" + district + "%";
     return jdbc.query(sql, (rs, i) -> new ReportDtos.MapIncident(rs.getString("code"),
       rs.getString("type"), rs.getString("district"),

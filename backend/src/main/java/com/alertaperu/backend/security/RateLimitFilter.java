@@ -27,7 +27,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     boolean map = path.equals("/api/incidents") && request.getMethod().equals("GET");
     if (auth || map) {
       long minute = Instant.now().getEpochSecond() / 60;
-      String key = request.getRemoteAddr() + (auth ? ":auth" : ":map");
+      String key = clientIp(request) + (auth ? ":auth" : ":map");
       Window current = windows.compute(key, (ignored, old) ->
         old == null || old.minute() != minute ? new Window(minute, 1)
           : new Window(minute, old.count() + 1));
@@ -39,6 +39,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
       }
     }
     chain.doFilter(request, response);
+  }
+
+  // Detrás de Vercel y Render todas las peticiones llegan desde sus proxies: se usa la IP
+  // original que ellos agregan en X-Forwarded-For para no limitar a todos los usuarios juntos.
+  private static String clientIp(HttpServletRequest request) {
+    String forwarded = request.getHeader("X-Forwarded-For");
+    if (forwarded != null && !forwarded.isBlank()) return forwarded.split(",")[0].trim();
+    return request.getRemoteAddr();
   }
 
   @Scheduled(fixedDelay = 300_000)

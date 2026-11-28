@@ -24,6 +24,23 @@ Variables opcionales: `DB_URL` (JDBC; por defecto H2), `DB_USER`, `DB_PASSWORD`,
 `FRONTEND_ORIGIN` (por defecto `http://localhost:5173`). `JWT_SECRET` es obligatorio y debe
 tener al menos 32 bytes. Configurar HTTPS en el proxy de producción.
 
+## Base de datos en Supabase
+
+El proyecto usa Supabase (PostgreSQL 17, proyecto `alerta-peru`) como base de datos. El backend se
+conecta por JDBC mediante el *session pooler* (IPv4); el frontend no habla con Supabase directamente.
+
+1. Copia `.env.example` como `.env` (está en `.gitignore`, nunca se sube) y completa
+   `DB_PASSWORD` con la contraseña de la base y `JWT_SECRET` con `openssl rand -hex 32`.
+2. `./mvnw spring-boot:run`: Spring lee `.env` y Flyway aplica las migraciones de
+   `db/migration/postgresql/` (sin `.env` se usa H2 local con `db/migration/h2/`).
+3. Solo la primera vez en una base nueva, ejecuta en el SQL Editor de Supabase:
+   `ALTER TABLE public.flyway_schema_history ENABLE ROW LEVEL SECURITY;`
+   (no va en una migración porque Flyway mantiene esa tabla bloqueada mientras migra).
+
+Todas las tablas tienen RLS activado sin políticas: la API REST pública de Supabase (claves
+`anon`/`authenticated`) no puede leerlas ni escribirlas, y el backend sí, porque se conecta como
+propietario de las tablas. El aviso "RLS Enabled No Policy" del panel es esperado.
+
 ## API
 
 Los endpoints protegidos usan `Authorization: Bearer <accessToken>`. Fechas de entrada:

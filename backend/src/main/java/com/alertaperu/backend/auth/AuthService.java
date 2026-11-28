@@ -28,8 +28,10 @@ public class AuthService {
   public AuthService(UserRepository users, JdbcTemplate jdbc, PasswordEncoder encoder,
       JwtService jwt, RefreshTokenRepository refreshTokens,
       @Value("${app.local-verification-code}") boolean localCodes,
-      @Value("${server.address}") String bindAddress) {
-    if (localCodes && !java.util.Set.of("127.0.0.1", "localhost", "::1").contains(bindAddress)) {
+      @Value("${server.address}") String bindAddress,
+      @Value("${app.demo-public-codes:false}") boolean demoPublicCodes) {
+    if (localCodes && !demoPublicCodes
+        && !java.util.Set.of("127.0.0.1", "localhost", "::1").contains(bindAddress)) {
       throw new IllegalStateException("LOCAL_VERIFICATION_CODE requiere servidor local");
     }
     this.users = users;

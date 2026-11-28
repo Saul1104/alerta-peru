@@ -1,6 +1,9 @@
 spring:
   application:
     name: alerta-peru-backend
+  config:
+    # Variables locales (DB_URL, DB_USER, DB_PASSWORD, JWT_SECRET...) en backend/.env, no versionado.
+    import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:h2:file:./data/alerta-peru;DB_CLOSE_ON_EXIT=FALSE}
     username: ${DB_USER:sa}
@@ -9,15 +12,20 @@ spring:
       maximum-pool-size: 10
   flyway:
     enabled: true
+    locations: classpath:db/migration/{vendor}
   servlet:
     multipart:
       max-file-size: 20MB
       max-request-size: 20MB
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${PORT:8080}
   error:
     include-message: never
 app:
   jwt-secret: ${JWT_SECRET:}
   allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
   local-verification-code: ${LOCAL_VERIFICATION_CODE:false}
+  # Solo para la demo académica publicada (no hay servicio de correo): permite devolver el código
+  # de verificación en la respuesta aunque el servidor no escuche en localhost.
+  demo-public-codes: ${DEMO_PUBLIC_CODES:false}
