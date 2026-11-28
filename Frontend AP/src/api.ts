@@ -172,6 +172,8 @@ export interface ReportDto {
   createdAt: string;
   attendedAt: string | null;
   archivos: EvidenceDto[];
+  latitud: number | null;
+  longitud: number | null;
 }
 
 export interface ReportSummary {
@@ -189,6 +191,8 @@ export interface MapIncident {
   distrito: string;
   fecha: string;
   status: ReportStatus;
+  latitud: number | null;
+  longitud: number | null;
 }
 
 export interface NewReport {
@@ -202,6 +206,8 @@ export interface NewReport {
   telefono?: string;
   correo?: string;
   confirmado: boolean;
+  latitud?: number | null;
+  longitud?: number | null;
 }
 
 // ---------- Utilidades de formato ----------

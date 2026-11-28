@@ -1,22 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScreenId } from '../../types';
 import { api, ApiError, displayDate, MapIncident, ReportStatus } from '../../api';
+import { LeafletMap, MapMarker } from '../../components/LeafletMap';
+import { approxPosition } from '../../geo';
 
-// El backend no guarda coordenadas: cada incidente se ubica de forma aproximada y estable
-// sobre el plano referencial a partir de su código.
-const hash = (str: string) => {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-  return h;
-};
-const pinPosition = (code: string) => ({
-  left: `${20 + (hash(code) % 60)}%`,
-  top: `${12 + (hash(code + 'y') % 68)}%`,
-});
-const TYPE_FILTER: Record<'Robos' | 'Asaltos', string> = {
-  Robos: 'Robo o asalto',
-  Asaltos: 'Violencia o agresión',
-};
+// Tipos de incidente: letra del pin, color y nombre corto del filtro.
+const TYPES: { tipo: string; short: string; color: string }[] = [
+  { tipo: 'Robo o asalto', short: 'Robos', color: '#b3261e' },
+  { tipo: 'Violencia o agresión', short: 'Violencia', color: '#8e2b4a' },
+  { tipo: 'Accidente de tránsito', short: 'Accidentes', color: '#b45309' },
+  { tipo: 'Incendio', short: 'Incendios', color: '#c2410c' },
+  { tipo: 'Peligro en la vía pública', short: 'Peligros', color: '#4d5b00' },
+  { tipo: 'Emergencia médica', short: 'Emergencias', color: '#1d4ed8' },
+  { tipo: 'Otro', short: 'Otros', color: '#242f49' },
+];
+const typeInfo = (tipo: string) => TYPES.find((t) => t.tipo === tipo) ?? TYPES[TYPES.length - 1];
 const statusLabel = (s: ReportStatus) => (s === 'ATENDIDO' ? 'Reporte atendido' : 'En revisión');
 
 interface Props {
@@ -25,7 +23,7 @@ interface Props {
 }
 
 export const MapPage: React.FC<Props> = ({ dual = false, onNavigate }) => {
-  const [mapFilter, setMapFilter] = useState<'Todos' | 'Robos' | 'Asaltos'>('Todos');
+  const [mapFilter, setMapFilter] = useState<string>('Todos');
   const [selected, setSelected] = useState<string | null>(null);
   const [mapSearch, setMapSearch] = useState('');
   const [incidents, setIncidents] = useState<MapIncident[] | null>(null);
@@ -37,7 +35,7 @@ export const MapPage: React.FC<Props> = ({ dual = false, onNavigate }) => {
     const timer = setTimeout(() => {
       setError('');
       api
-        .incidents(mapSearch, mapFilter === 'Todos' ? undefined : TYPE_FILTER[mapFilter])
+        .incidents(mapSearch, mapFilter === 'Todos' ? undefined : mapFilter)
         .then((r) => {
           if (!active) return;
           setIncidents(r);
@@ -51,12 +49,42 @@ export const MapPage: React.FC<Props> = ({ dual = false, onNavigate }) => {
     };
   }, [mapSearch, mapFilter]);
 
+  // Posición de cada incidente: la del reporte (redondeada por el servidor a ~100 m) o,
+  // si es un reporte antiguo sin coordenadas, una aproximada dentro de su distrito.
+  const positioned = useMemo(
+    () =>
+      (incidents ?? [])
+        .map((i) => {
+          const exact = i.latitud != null && i.longitud != null;
+          const p = exact ? { lat: i.latitud as number, lng: i.longitud as number } : approxPosition(i.distrito, i.code);
+          return p ? { ...i, lat: p.lat, lng: p.lng, exact } : null;
+        })
+        .filter((x): x is MapIncident & { lat: number; lng: number; exact: boolean } => x !== null),
+    [incidents],
+  );
+  const markers: MapMarker[] = useMemo(
+    () =>
+      positioned.map((i) => ({
+        id: i.code,
+        lat: i.lat,
+        lng: i.lng,
+        label: i.tipo.charAt(0).toUpperCase(),
+        color: typeInfo(i.tipo).color,
+        title: `${i.tipo} en ${i.distrito}`,
+        selected: i.code === selected,
+      })),
+    [positioned, selected],
+  );
+  const [fitKey, setFitKey] = useState(0);
+  useEffect(() => setFitKey((k) => k + 1), [incidents]);
+
   const active = (incidents ?? []).find((i) => i.code === selected) ?? null;
+  const activePos = positioned.find((i) => i.code === selected);
   const activeIncident = active
     ? {
         title: active.tipo,
         status: statusLabel(active.status),
-        zoneLabel: `${active.distrito} · ubicación aproximada`,
+        zoneLabel: `${active.distrito} · ${activePos?.exact ? 'ubicación aproximada (~100 m)' : 'zona del distrito'}`,
         dateLabel: `${displayDate(active.fecha)} · ${active.code}`,
       }
     : incidents === null && !error
@@ -81,7 +109,7 @@ export const MapPage: React.FC<Props> = ({ dual = false, onNavigate }) => {
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {(['Todos', 'Robos', 'Asaltos'] as const).map((f) => {
+        {[{ tipo: 'Todos', short: 'Todos' }, ...TYPES].map(({ tipo: f, short }) => {
           const active = mapFilter === f;
           return (
             <button
@@ -91,8 +119,8 @@ export const MapPage: React.FC<Props> = ({ dual = false, onNavigate }) => {
                 setMapFilter(f);
               }}
               style={{
-                height: 44,
-                padding: '0 16px',
+                height: 40,
+                padding: '0 14px',
                 borderRadius: 22,
                 border: active ? '1.5px solid var(--primary)' : '1.5px solid var(--border)',
                 background: active ? 'var(--primary)' : 'var(--surface)',
@@ -106,7 +134,7 @@ export const MapPage: React.FC<Props> = ({ dual = false, onNavigate }) => {
               className="t-14"
             >
               {active && <img src="/assets/check-white.svg" alt="" width={16} height={16} />}
-              {f}
+              {short}
             </button>
           );
         })}
@@ -115,138 +143,36 @@ export const MapPage: React.FC<Props> = ({ dual = false, onNavigate }) => {
       <div className="alert-box alert-info">
         <img src="/assets/alert-info.svg" alt="" width={24} height={24} />
         <p className="t-14">
-          Ubicaciones aproximadas sobre un plano referencial. Solo se muestran datos resumidos y anónimos.
+          Mapa real de OpenStreetMap. Las ubicaciones se redondean a unos 100 m y solo se muestran datos resumidos y anónimos.
         </p>
       </div>
 
-      {/* Mapa ilustrativo de Miraflores con vectores de Figma */}
-      <div
-        style={{
-          background: 'var(--map-base)',
-          border: '1.5px solid var(--border)',
-          height: 290,
-          borderRadius: 12,
-          position: 'relative',
-          overflow: 'hidden',
-          width: '100%',
+      <LeafletMap
+        markers={markers}
+        height={dual ? 420 : 340}
+        zoom={12}
+        fitKey={fitKey}
+        onMarkerClick={(code) => {
+          setSelected(code);
+          setShowMapDetailSheet(true);
         }}
-      >
-        {/* Océano Pacífico */}
-        <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '13%', background: 'var(--map-water)' }}>
-          <img src="/assets/map-ocean.svg" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        </div>
-
-        {/* Manzanas urbanas */}
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '17%', top: '5%', width: '28%', height: '18%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '17%', top: '28%', width: '28%', height: '15%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '17%', top: '49%', width: '28%', height: '18%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '17%', top: '74%', width: '28%', height: '20%', borderRadius: 6 }} />
-
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '49%', top: '5%', width: '16%', height: '18%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-park)', left: '49%', top: '27%', width: '16%', height: '17%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '49%', top: '49%', width: '16%', height: '18%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '49%', top: '74%', width: '32%', height: '20%', borderRadius: 6 }} />
-
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '68%', top: '5%', width: '14%', height: '18%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '68%', top: '28%', width: '14%', height: '15%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '68%', top: '49%', width: '14%', height: '18%', borderRadius: 6 }} />
-
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '86%', top: '5%', width: '11%', height: '18%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '86%', top: '28%', width: '11%', height: '15%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '86%', top: '49%', width: '11%', height: '18%', borderRadius: 6 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-block)', left: '86%', top: '74%', width: '11%', height: '20%', borderRadius: 6 }} />
-
-        {/* Parques adicionales */}
-        <div style={{ position: 'absolute', background: 'var(--map-park)', left: '13%', top: '54%', width: '7%', height: '13%', borderRadius: 5 }} />
-        <div style={{ position: 'absolute', background: 'var(--map-park)', left: '18%', top: '74%', width: '11%', height: '12%', borderRadius: 5 }} />
-
-        {/* Rótulos de calles y lugares */}
-        <div style={{ position: 'absolute', left: '32%', top: '5%', background: 'var(--map-label-bg)', padding: '2px 6px', borderRadius: 6, fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
-          Av. José Larco
-        </div>
-        <div style={{ position: 'absolute', left: '22%', top: '20%', background: 'var(--map-label-bg)', padding: '2px 6px', borderRadius: 6, fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
-          Av. Pardo
-        </div>
-        <div style={{ position: 'absolute', left: '41%', top: '31%', background: 'var(--map-label-bg)', padding: '2px 6px', borderRadius: 6, fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
-          Parque Kennedy
-        </div>
-        <div style={{ position: 'absolute', left: '54%', top: '57%', background: 'var(--map-label-bg)', padding: '2px 6px', borderRadius: 6, fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
-          Calle Schell
-        </div>
-        <div style={{ position: 'absolute', left: '58%', top: '67%', background: 'var(--map-label-bg)', padding: '2px 6px', borderRadius: 6, fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
-          Av. Benavides
-        </div>
-        <div style={{ position: 'absolute', left: '74%', top: '35%', background: 'var(--map-label-bg)', padding: '2px 6px', borderRadius: 6, fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
-          Av. Arequipa
-        </div>
-
-        {/* Brújula Norte */}
-        <div style={{ position: 'absolute', right: 12, top: 10, width: 30, height: 30, borderRadius: 15, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, color: 'var(--text)' }}>
-          N
-        </div>
-
-        {/* Atribución */}
-        <div style={{ position: 'absolute', right: 12, bottom: 10, background: 'var(--map-label-bg)', padding: '2px 8px', borderRadius: 6, fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
-          Plano referencial · Miraflores
-        </div>
-
-        {/* Pines interactivos */}
-        {(incidents ?? []).map((inc) => {
-          const pos = pinPosition(inc.code);
-          const z = { ...pos, title: inc.tipo, isRobo: inc.tipo === 'Robo o asalto' };
-          const isSelected = selected === inc.code;
-          return (
-            <button
-              key={inc.code}
-              type="button"
-              onClick={() => {
-                setSelected(inc.code);
-                setShowMapDetailSheet(true);
-              }}
-              title={`Seleccionar ${z.title} (${inc.distrito})`}
-              style={{
-                position: 'absolute',
-                left: z.left,
-                top: z.top,
-                width: isSelected ? 42 : 34,
-                height: isSelected ? 42 : 34,
-                borderRadius: 21,
-                background: z.isRobo ? 'var(--danger)' : 'var(--secondary)',
-                color: 'var(--onprimary)',
-                border: isSelected ? '4px solid var(--primary)' : '2px solid #ffffff',
-                fontWeight: 700,
-                fontSize: 14,
-                cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.28)',
-                transform: isSelected ? 'scale(1.08)' : 'scale(1)',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              {inc.tipo.charAt(0).toUpperCase()}
-            </button>
-          );
-        })}
-      </div>
+        ariaLabel="Mapa de incidencias de Lima. Toca un marcador para ver su detalle."
+      />
 
       {/* Leyenda */}
-      <div style={{ display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--danger)', color: 'var(--onprimary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
-            R
+      <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+        {TYPES.filter((t) => positioned.some((i) => i.tipo === t.tipo)).map((t) => (
+          <div key={t.tipo} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ width: 22, height: 22, borderRadius: 11, background: t.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
+              {t.tipo.charAt(0)}
+            </div>
+            <span className="t-13" style={{ fontWeight: 500 }}>{t.tipo}</span>
           </div>
-          <span className="t-13" style={{ fontWeight: 500 }}>Robo</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--secondary)', color: 'var(--onprimary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
-            A
-          </div>
-          <span className="t-13" style={{ fontWeight: 500 }}>Asalto</span>
-        </div>
-        <span className="t-13" style={{ color: 'var(--text2)' }}>
-          Toca un marcador en el mapa para ver el detalle del incidente.
-        </span>
+        ))}
       </div>
-
+      <span className="t-13" style={{ color: 'var(--text2)' }}>
+        Toca un marcador para ver el detalle. Arrastra o pellizca para moverte por el mapa.
+      </span>
       </div>
       <div className="dual-hinge" aria-hidden="true" />
       <div className="dual-side">

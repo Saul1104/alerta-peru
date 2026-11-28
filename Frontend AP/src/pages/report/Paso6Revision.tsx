@@ -32,7 +32,7 @@ export const Step6ReviewPage: React.FC<Props> = ({
     { label: 'Tipo', value: draft.tipo || 'Sin completar', target: 'denuncia-paso-1' as ScreenId },
     { label: 'Descripción', value: draft.descripcion || 'Sin completar', target: 'denuncia-paso-2' as ScreenId },
     { label: 'Fecha y hora', value: `${draft.fecha} · ${draft.hora}`, target: 'denuncia-paso-2' as ScreenId },
-    { label: 'Ubicación', value: `${draft.distrito} · ${draft.direccion}`, target: 'denuncia-paso-3' as ScreenId },
+    { label: 'Ubicación', value: `${draft.distrito} · ${draft.direccion}${draft.latitud != null ? ' · marcada en el mapa' : ''}`, target: 'denuncia-paso-3' as ScreenId },
     {
       label: 'Evidencia',
       value: draft.archivos.length > 0 ? `${draft.archivos.length} archivo(s) adjunto(s)` : 'Archivos adjuntos (opcional)',

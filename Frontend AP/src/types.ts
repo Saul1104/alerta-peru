@@ -83,6 +83,8 @@ export interface ReportDraft {
   telefono: string;
   correo: string;
   confirmado: boolean;
+  latitud: number | null;
+  longitud: number | null;
 }
 
 export type ModalType =
@@ -107,6 +109,8 @@ export const emptyDraft: ReportDraft = {
   telefono: '',
   correo: '',
   confirmado: false,
+  latitud: null,
+  longitud: null,
 };
 
 export interface ProfileState {

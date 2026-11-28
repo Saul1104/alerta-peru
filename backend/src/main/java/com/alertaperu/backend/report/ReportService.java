@@ -42,6 +42,9 @@ public class ReportService {
     if (!TYPES.contains(request.tipo())) throw bad("Tipo de incidente inválido");
     LocalDate date = parseDate(request.fecha());
     LocalTime time = parseTime(request.hora());
+    if ((request.latitud() == null) != (request.longitud() == null)) {
+      throw bad("Ubicación incompleta: envía latitud y longitud");
+    }
     if (LocalDateTime.of(date, time).isAfter(LocalDateTime.now())) {
       throw bad("La fecha del incidente no puede ser futura");
     }
@@ -51,7 +54,7 @@ public class ReportService {
     return new ReportRepository.Row(id, code, userId, request.tipo(),
       request.descripcion().trim(), LocalDateTime.of(date, time), request.distrito().trim(),
       request.direccion().trim(), identity, phone, email, "EN_REVISION",
-      createdAt, null);
+      createdAt, null, request.latitud(), request.longitud());
   }
 
   public ReportDtos.Report get(UUID userId, String code) { return detail(owned(userId, code)); }
@@ -154,7 +157,7 @@ public class ReportService {
     return new ReportDtos.Report(r.code(), r.type(), r.description(),
       r.occurredAt().toLocalDate(), r.occurredAt().toLocalTime(), r.district(),
       r.address(), r.identityMode(), r.phone(), r.email(), r.status(),
-      r.createdAt(), r.attendedAt(), reports.evidence(r.id()));
+      r.createdAt(), r.attendedAt(), reports.evidence(r.id()), r.latitude(), r.longitude());
   }
 
   private LocalDate parseDate(String value) {

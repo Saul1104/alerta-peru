@@ -17,6 +17,19 @@ export const Step2DescriptionPage: React.FC<Props> = ({
   setDraft,
   onNavigate,
 }) => {
+  // El borrador guarda la fecha como dd/mm/aaaa (formato de la API); los selectores nativos
+  // de fecha y hora usan aaaa-mm-dd y hh:mm.
+  const toIso = (f: string) => {
+    const m = f.replace(/\s+/g, '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  };
+  const fromIso = (v: string) => {
+    const [y, mo, d] = v.split('-');
+    return v ? `${d}/${mo}/${y}` : '';
+  };
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
   const isValidationErr = isValidationScreen || (draft.descripcion.length > 0 && draft.descripcion.length < 10);
 
   // Dictado por voz: lo que el usuario dice se agrega a la descripción.
@@ -118,26 +131,29 @@ export const Step2DescriptionPage: React.FC<Props> = ({
           <label className="field-label">Fecha (obligatorio)</label>
           <div className="field-box">
             <input
+              type="date"
               className="field-input"
-              value={draft.fecha}
-              onChange={(e) => setDraft((prev) => ({ ...prev, fecha: e.target.value }))}
-              placeholder="dd / mm / aaaa"
+              value={toIso(draft.fecha)}
+              max={todayIso}
+              onChange={(e) => setDraft((prev) => ({ ...prev, fecha: fromIso(e.target.value) }))}
+              aria-label="Fecha del incidente"
             />
           </div>
-          <span className="field-help">Formato: dd/mm/aaaa</span>
+          <span className="field-help">Toca para elegir la fecha en el calendario.</span>
         </div>
 
         <div className="field-group">
           <label className="field-label">Hora (obligatorio)</label>
           <div className="field-box">
             <input
+              type="time"
               className="field-input"
               value={draft.hora}
               onChange={(e) => setDraft((prev) => ({ ...prev, hora: e.target.value }))}
-              placeholder="hh:mm"
+              aria-label="Hora del incidente"
             />
           </div>
-          <span className="field-help">Formato 24 h: hh:mm</span>
+          <span className="field-help">Toca para elegir la hora (formato 24 h).</span>
         </div>
       </div>
 

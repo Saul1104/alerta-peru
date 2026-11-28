@@ -15,7 +15,7 @@ public class ReportRepository {
   public record Row(UUID id, String code, UUID userId, String type, String description,
       java.time.LocalDateTime occurredAt, String district, String address,
       String identityMode, String phone, String email, String status,
-      OffsetDateTime createdAt, OffsetDateTime attendedAt) {}
+      OffsetDateTime createdAt, OffsetDateTime attendedAt, Double latitude, Double longitude) {}
 
   private static final RowMapper<Row> MAPPER = (rs, i) -> map(rs);
   private final JdbcTemplate jdbc;
@@ -28,15 +28,17 @@ public class ReportRepository {
       rs.getString("district"), rs.getString("address"), rs.getString("identity_mode"),
       rs.getString("contact_phone"), rs.getString("contact_email"), rs.getString("status"),
       rs.getObject("created_at", OffsetDateTime.class),
-      rs.getObject("attended_at", OffsetDateTime.class));
+      rs.getObject("attended_at", OffsetDateTime.class),
+      rs.getObject("latitude", Double.class), rs.getObject("longitude", Double.class));
   }
 
   public void create(Row row) {
     jdbc.update("INSERT INTO reports(id,code,user_id,type,description,occurred_at,district,"
-      + "address,identity_mode,contact_phone,contact_email,status,created_at) "
-      + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", row.id(), row.code(), row.userId(),
+      + "address,identity_mode,contact_phone,contact_email,status,created_at,latitude,longitude) "
+      + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", row.id(), row.code(), row.userId(),
       row.type(), row.description(), row.occurredAt(), row.district(), row.address(),
-      row.identityMode(), row.phone(), row.email(), row.status(), row.createdAt());
+      row.identityMode(), row.phone(), row.email(), row.status(), row.createdAt(),
+      row.latitude(), row.longitude());
   }
 
   public Optional<Row> owned(String code, UUID userId) {
@@ -55,9 +57,9 @@ public class ReportRepository {
 
   public void update(Row row) {
     jdbc.update("UPDATE reports SET type=?,description=?,occurred_at=?,district=?,address=?,"
-      + "identity_mode=?,contact_phone=?,contact_email=? WHERE id=?", row.type(),
-      row.description(), row.occurredAt(), row.district(), row.address(),
-      row.identityMode(), row.phone(), row.email(), row.id());
+      + "identity_mode=?,contact_phone=?,contact_email=?,latitude=?,longitude=? WHERE id=?",
+      row.type(), row.description(), row.occurredAt(), row.district(), row.address(),
+      row.identityMode(), row.phone(), row.email(), row.latitude(), row.longitude(), row.id());
   }
 
   public List<Row> page(UUID userId, int size, int offset) {
@@ -71,14 +73,19 @@ public class ReportRepository {
   }
 
   public List<ReportDtos.MapIncident> map(String district, String type, int limit) {
-    String sql = "SELECT code,type,district,CAST(occurred_at AS DATE) AS incident_day,status "
-      + "FROM reports WHERE (CAST(? AS VARCHAR) IS NULL OR LOWER(district) LIKE LOWER(?)) "
+    String sql = "SELECT code,type,district,CAST(occurred_at AS DATE) AS incident_day,status,"
+      + "latitude,longitude FROM reports WHERE (CAST(? AS VARCHAR) IS NULL OR LOWER(district) LIKE LOWER(?)) "
       + "AND (CAST(? AS VARCHAR) IS NULL OR type=?) ORDER BY created_at DESC LIMIT ?";
     String pattern = district == null ? null : "%" + district + "%";
     return jdbc.query(sql, (rs, i) -> new ReportDtos.MapIncident(rs.getString("code"),
       rs.getString("type"), rs.getString("district"),
-      rs.getDate("incident_day").toLocalDate(), rs.getString("status")),
+      rs.getDate("incident_day").toLocalDate(), rs.getString("status"),
+      round(rs.getObject("latitude", Double.class)), round(rs.getObject("longitude", Double.class))),
       district, pattern, type, type, limit);
+  }
+
+  private static Double round(Double v) {
+    return v == null ? null : Math.round(v * 1000d) / 1000d;
   }
 
   public int evidenceCount(UUID id) {
@@ -114,7 +121,8 @@ public class ReportRepository {
       + "(SELECT r.id FROM reports r JOIN users u ON r.user_id=u.id WHERE u.deleted_at < ?)",
       cutoff);
     jdbc.update("UPDATE reports SET contact_phone=NULL,contact_email=NULL,user_id=NULL,"
-      + "description='Contenido retirado por privacidad',address=district "
+      + "description='Contenido retirado por privacidad',address=district,"
+      + "latitude=ROUND(latitude,3),longitude=ROUND(longitude,3) "
       + "WHERE user_id IN (SELECT id FROM users WHERE deleted_at < ?)", cutoff);
   }
 }

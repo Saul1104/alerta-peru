@@ -1093,3 +1093,34 @@ button, a, input, textarea, select {
 .main-workspace.with-nav .page-container {
   padding-bottom: calc(176px + env(safe-area-inset-bottom));
 }
+
+/* ===== Mapa real (Leaflet + OpenStreetMap) ===== */
+.ap-map {
+  width: 100%;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  overflow: hidden;
+  position: relative;
+  z-index: 0; /* los paneles de Leaflet no deben tapar la barra inferior ni los modales */
+  isolation: isolate;
+  background: var(--map-base, #ece6df);
+}
+.ap-pin-wrap { background: transparent; border: none; }
+.ap-pin {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  color: #ffffff;
+  font: 700 15px/1 'Inter', sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.ap-pin.selected {
+  font-size: 18px;
+  outline: 4px solid var(--accent);
+}
+[data-theme="oscuro"] .leaflet-tile-pane { filter: brightness(0.75) contrast(1.1); }
+[data-theme="oscuro"] { color-scheme: dark; }

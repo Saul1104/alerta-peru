@@ -24,6 +24,8 @@ async function submitReport(draft: ReportDraft): Promise<string> {
     telefono: draft.identidad === 'compartir' ? draft.telefono : undefined,
     correo: draft.identidad === 'compartir' && draft.correo ? draft.correo : undefined,
     confirmado: draft.confirmado,
+    latitud: draft.latitud,
+    longitud: draft.longitud,
   };
   const report = appSession.editingCode
     ? await api.updateReport(appSession.editingCode, body)
